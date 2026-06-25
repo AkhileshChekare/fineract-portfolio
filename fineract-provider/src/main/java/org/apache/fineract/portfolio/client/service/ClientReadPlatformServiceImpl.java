@@ -47,6 +47,7 @@ import org.apache.fineract.infrastructure.security.service.InputValidator;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.infrastructure.security.utils.ColumnValidator;
 import org.apache.fineract.portfolio.client.data.ClientCollateralManagementData;
+import org.apache.fineract.portfolio.client.data.ClientDashboardSummaryData;
 import org.apache.fineract.portfolio.client.data.ClientData;
 import org.apache.fineract.portfolio.client.data.ClientNonPersonData;
 import org.apache.fineract.portfolio.client.data.ClientTimelineData;
@@ -94,8 +95,10 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         if (searchParameters != null && searchParameters.getStatus() != null
                 && ClientStatus.fromString(searchParameters.getStatus()) == ClientStatus.INVALID) {
             final List<ApiParameterError> dataValidationErrors = new ArrayList<>();
-            final String defaultUserMessage = "The Status value '" + searchParameters.getStatus() + "' is not supported.";
-            final ApiParameterError error = ApiParameterError.parameterError("validation.msg.client.status.value.is.not.supported",
+            final String defaultUserMessage = "The Status value '" + searchParameters.getStatus()
+                    + "' is not supported.";
+            final ApiParameterError error = ApiParameterError.parameterError(
+                    "validation.msg.client.status.value.is.not.supported",
                     defaultUserMessage, "status", searchParameters.getStatus());
             dataValidationErrors.add(error);
             throw new PlatformApiDataValidationException(dataValidationErrors);
@@ -116,7 +119,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
 
         if (searchParameters != null) {
 
-            final String extraCriteria = buildSqlStringFromClientCriteria(this.clientToDataMapper.schema(), searchParameters, paramList);
+            final String extraCriteria = buildSqlStringFromClientCriteria(this.clientToDataMapper.schema(),
+                    searchParameters, paramList);
 
             if (StringUtils.isNotBlank(extraCriteria)) {
                 sqlBuilder.append(" and (").append(extraCriteria).append(")");
@@ -144,10 +148,12 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
                 }
             }
         }
-        return this.paginationHelper.fetchPage(this.jdbcTemplate, sqlBuilder.toString(), paramList.toArray(), this.clientToDataMapper);
+        return this.paginationHelper.fetchPage(this.jdbcTemplate, sqlBuilder.toString(), paramList.toArray(),
+                this.clientToDataMapper);
     }
 
-    private String buildSqlStringFromClientCriteria(String schemaSql, final SearchParameters searchParameters, List<Object> paramList) {
+    private String buildSqlStringFromClientCriteria(String schemaSql, final SearchParameters searchParameters,
+            List<Object> paramList) {
 
         final Long officeId = searchParameters.getOfficeId();
         final String externalId = searchParameters.getExternalId();
@@ -220,7 +226,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             final String hierarchy = this.context.officeHierarchy();
             final String hierarchySearchString = hierarchy + "%";
 
-            final Client client = clientRepositoryWrapper.getClientByClientIdAndHierarchy(clientId, hierarchySearchString);
+            final Client client = clientRepositoryWrapper.getClientByClientIdAndHierarchy(clientId,
+                    hierarchySearchString);
             final ClientData clientData = clientMapper.map(client);
 
             // Get client collaterals
@@ -232,7 +239,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             for (ClientCollateralManagement clientCollateralManagement : clientCollateralManagements) {
                 BigDecimal total = clientCollateralManagement.getTotal();
                 BigDecimal totalCollateral = clientCollateralManagement.getTotalCollateral(total);
-                clientCollateralManagementDataSet.add(new ClientCollateralManagementData(clientCollateralManagement.getId(),
+                clientCollateralManagementDataSet.add(new ClientCollateralManagementData(
+                        clientCollateralManagement.getId(),
                         clientCollateralManagement.getCollaterals().getName(), clientCollateralManagement.getQuantity(),
                         clientCollateralManagement.getCollaterals().getPctToBase(),
                         clientCollateralManagement.getCollaterals().getBasePrice(), total, totalCollateral));
@@ -240,7 +248,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
 
             final String clientGroupsSql = "select " + this.clientGroupsMapper.parentGroupsSchema();
 
-            final Collection<GroupGeneralData> parentGroups = this.jdbcTemplate.query(clientGroupsSql, this.clientGroupsMapper, // NOSONAR
+            final Collection<GroupGeneralData> parentGroups = this.jdbcTemplate.query(clientGroupsSql,
+                    this.clientGroupsMapper, // NOSONAR
                     clientId);
 
             return ClientData.setParentGroups(clientData, parentGroups, clientCollateralManagementDataSet);
@@ -277,7 +286,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         final String hierarchy = currentUser.getOffice().getHierarchy();
         final String hierarchySearchString = hierarchy + "%";
 
-        final String sql = "select " + this.membersOfGroupMapper.schema() + " where o.hierarchy like ? and pgc.group_id = ?";
+        final String sql = "select " + this.membersOfGroupMapper.schema()
+                + " where o.hierarchy like ? and pgc.group_id = ?";
 
         return this.jdbcTemplate.query(sql, this.membersOfGroupMapper, hierarchySearchString, groupId); // NOSONAR
     }
@@ -307,7 +317,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
                     "c.id as id, c.account_no as accountNo, c.external_id as externalId, c.status_enum as statusEnum,c.sub_status as subStatus, ");
             sqlBuilder.append(
                     "cvSubStatus.code_value as subStatusValue,cvSubStatus.code_description as subStatusDesc,c.office_id as officeId, o.name as officeName, ");
-            sqlBuilder.append("c.transfer_to_office_id as transferToOfficeId, transferToOffice.name as transferToOfficeName, ");
+            sqlBuilder.append(
+                    "c.transfer_to_office_id as transferToOfficeId, transferToOffice.name as transferToOfficeName, ");
             sqlBuilder.append("c.firstname as firstname, c.middlename as middlename, c.lastname as lastname, ");
             sqlBuilder.append("c.fullname as fullname, c.display_name as displayName, ");
             sqlBuilder.append("c.mobile_no as mobileNo, ");
@@ -361,10 +372,12 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             sqlBuilder.append("left join m_appuser clu on clu.id = c.closedon_userid ");
             sqlBuilder.append("left join m_code_value cv on cv.id = c.gender_cv_id ");
             sqlBuilder.append("left join m_code_value cvclienttype on cvclienttype.id = c.client_type_cv_id ");
-            sqlBuilder.append("left join m_code_value cvclassification on cvclassification.id = c.client_classification_cv_id ");
+            sqlBuilder.append(
+                    "left join m_code_value cvclassification on cvclassification.id = c.client_classification_cv_id ");
             sqlBuilder.append("left join m_code_value cvSubStatus on cvSubStatus.id = c.sub_status ");
             sqlBuilder.append("left join m_code_value cvConstitution on cvConstitution.id = cnp.constitution_cv_id ");
-            sqlBuilder.append("left join m_code_value cvMainBusinessLine on cvMainBusinessLine.id = cnp.main_business_line_cv_id ");
+            sqlBuilder.append(
+                    "left join m_code_value cvMainBusinessLine on cvMainBusinessLine.id = cnp.main_business_line_cv_id ");
 
             this.schema = sqlBuilder.toString();
         }
@@ -385,7 +398,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             final String subStatusValue = rs.getString("subStatusValue");
             final String subStatusDesc = rs.getString("subStatusDesc");
             final boolean isActive = false;
-            final CodeValueData subStatus = CodeValueData.instance(subStatusId, subStatusValue, subStatusDesc, isActive);
+            final CodeValueData subStatus = CodeValueData.instance(subStatusId, subStatusValue, subStatusDesc,
+                    isActive);
 
             final Long officeId = JdbcSupport.getLong(rs, "officeId");
             final String officeName = rs.getString("officeName");
@@ -456,16 +470,22 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             final CodeValueData mainBusinessLine = CodeValueData.instance(mainBusinessLineId, mainBusinessLineValue);
             final String remarks = rs.getString("remarks");
 
-            final ClientNonPersonData clientNonPerson = new ClientNonPersonData(constitution, incorpNo, incorpValidityTill,
+            final ClientNonPersonData clientNonPerson = new ClientNonPersonData(constitution, incorpNo,
+                    incorpValidityTill,
                     mainBusinessLine, remarks);
 
-            final ClientTimelineData timeline = new ClientTimelineData(submittedOnDate, submittedByUsername, submittedByFirstname,
-                    submittedByLastname, activationDate, activatedByUsername, activatedByFirstname, activatedByLastname, closedOnDate,
+            final ClientTimelineData timeline = new ClientTimelineData(submittedOnDate, submittedByUsername,
+                    submittedByFirstname,
+                    submittedByLastname, activationDate, activatedByUsername, activatedByFirstname, activatedByLastname,
+                    closedOnDate,
                     closedByUsername, closedByFirstname, closedByLastname);
 
-            return ClientData.instance(accountNo, status, subStatus, officeId, officeName, transferToOfficeId, transferToOfficeName, id,
-                    firstname, middlename, lastname, fullname, displayName, externalId, mobileNo, emailAddress, dateOfBirth, gender,
-                    activationDate, imageId, staffId, staffName, timeline, savingsProductId, savingsProductName, savingsAccountId,
+            return ClientData.instance(accountNo, status, subStatus, officeId, officeName, transferToOfficeId,
+                    transferToOfficeName, id,
+                    firstname, middlename, lastname, fullname, displayName, externalId, mobileNo, emailAddress,
+                    dateOfBirth, gender,
+                    activationDate, imageId, staffId, staffName, timeline, savingsProductId, savingsProductName,
+                    savingsAccountId,
                     clienttype, classification, legalForm, clientNonPerson, isStaff);
 
         }
@@ -551,8 +571,10 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
 
         public String clientLookupByIdentifierSchema() {
             return "c.id as id, c.account_no as accountNo, c.firstname as firstname, c.middlename as middlename, c.lastname as lastname, "
-                    + "c.fullname as fullname, c.display_name as displayName," + "c.office_id as officeId, o.name as officeName "
-                    + " from m_client c, m_office o, m_client_identifier ci " + "where o.id = c.office_id and c.id=ci.client_id "
+                    + "c.fullname as fullname, c.display_name as displayName,"
+                    + "c.office_id as officeId, o.name as officeName "
+                    + " from m_client c, m_office o, m_client_identifier ci "
+                    + "where o.id = c.office_id and c.id=ci.client_id "
                     + "and ci.document_type_id= ? and ci.document_key like ?";
         }
 
@@ -570,7 +592,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             final Long officeId = rs.getLong("officeId");
             final String officeName = rs.getString("officeName");
 
-            return ClientData.clientIdentifier(id, accountNo, firstname, middlename, lastname, fullname, displayName, officeId, officeName);
+            return ClientData.clientIdentifier(id, accountNo, firstname, middlename, lastname, fullname, displayName,
+                    officeId, officeName);
         }
     }
 
@@ -590,7 +613,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
                     "c.id as id, c.account_no as accountNo, c.external_id as externalId, c.status_enum as statusEnum,c.sub_status as subStatus, ");
             builder.append(
                     "cvSubStatus.code_value as subStatusValue,cvSubStatus.code_description as subStatusDesc,c.office_id as officeId, o.name as officeName, ");
-            builder.append("c.transfer_to_office_id as transferToOfficeId, transferToOffice.name as transferToOfficeName, ");
+            builder.append(
+                    "c.transfer_to_office_id as transferToOfficeId, transferToOffice.name as transferToOfficeName, ");
             builder.append("c.firstname as firstname, c.middlename as middlename, c.lastname as lastname, ");
             builder.append("c.fullname as fullname, c.display_name as displayName, ");
             builder.append("c.mobile_no as mobileNo, ");
@@ -643,10 +667,12 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             builder.append("left join m_appuser clu on clu.id = c.closedon_userid ");
             builder.append("left join m_code_value cv on cv.id = c.gender_cv_id ");
             builder.append("left join m_code_value cvclienttype on cvclienttype.id = c.client_type_cv_id ");
-            builder.append("left join m_code_value cvclassification on cvclassification.id = c.client_classification_cv_id ");
+            builder.append(
+                    "left join m_code_value cvclassification on cvclassification.id = c.client_classification_cv_id ");
             builder.append("left join m_code_value cvSubStatus on cvSubStatus.id = c.sub_status ");
             builder.append("left join m_code_value cvConstitution on cvConstitution.id = cnp.constitution_cv_id ");
-            builder.append("left join m_code_value cvMainBusinessLine on cvMainBusinessLine.id = cnp.main_business_line_cv_id ");
+            builder.append(
+                    "left join m_code_value cvMainBusinessLine on cvMainBusinessLine.id = cnp.main_business_line_cv_id ");
 
             this.schema = builder.toString();
         }
@@ -667,7 +693,8 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             final String subStatusValue = rs.getString("subStatusValue");
             final String subStatusDesc = rs.getString("subStatusDesc");
             final boolean isActive = false;
-            final CodeValueData subStatus = CodeValueData.instance(subStatusId, subStatusValue, subStatusDesc, isActive);
+            final CodeValueData subStatus = CodeValueData.instance(subStatusId, subStatusValue, subStatusDesc,
+                    isActive);
 
             final Long officeId = JdbcSupport.getLong(rs, "officeId");
             final String officeName = rs.getString("officeName");
@@ -737,16 +764,22 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             final CodeValueData mainBusinessLine = CodeValueData.instance(mainBusinessLineId, mainBusinessLineValue);
             final String remarks = rs.getString("remarks");
 
-            final ClientNonPersonData clientNonPerson = new ClientNonPersonData(constitution, incorpNo, incorpValidityTill,
+            final ClientNonPersonData clientNonPerson = new ClientNonPersonData(constitution, incorpNo,
+                    incorpValidityTill,
                     mainBusinessLine, remarks);
 
-            final ClientTimelineData timeline = new ClientTimelineData(submittedOnDate, submittedByUsername, submittedByFirstname,
-                    submittedByLastname, activationDate, activatedByUsername, activatedByFirstname, activatedByLastname, closedOnDate,
+            final ClientTimelineData timeline = new ClientTimelineData(submittedOnDate, submittedByUsername,
+                    submittedByFirstname,
+                    submittedByLastname, activationDate, activatedByUsername, activatedByFirstname, activatedByLastname,
+                    closedOnDate,
                     closedByUsername, closedByFirstname, closedByLastname);
 
-            return ClientData.instance(accountNo, status, subStatus, officeId, officeName, transferToOfficeId, transferToOfficeName, id,
-                    firstname, middlename, lastname, fullname, displayName, externalId, mobileNo, emailAddress, dateOfBirth, gender,
-                    activationDate, imageId, staffId, staffName, timeline, savingsProductId, savingsProductName, savingsAccountId,
+            return ClientData.instance(accountNo, status, subStatus, officeId, officeName, transferToOfficeId,
+                    transferToOfficeName, id,
+                    firstname, middlename, lastname, fullname, displayName, externalId, mobileNo, emailAddress,
+                    dateOfBirth, gender,
+                    activationDate, imageId, staffId, staffName, timeline, savingsProductId, savingsProductName,
+                    savingsAccountId,
                     clienttype, classification, legalForm, clientNonPerson, isStaff);
 
         }
@@ -761,8 +794,10 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         final Collection<CodeValueData> clientNonPersonConstitutionOptions = null;
         final Collection<CodeValueData> clientNonPersonMainBusinessLineOptions = null;
         final List<EnumOptionData> clientLegalFormOptions = null;
-        return ClientData.template(null, null, null, null, narrations, null, null, clientTypeOptions, clientClassificationOptions,
-                clientNonPersonConstitutionOptions, clientNonPersonMainBusinessLineOptions, clientLegalFormOptions, null, null, null, null);
+        return ClientData.template(null, null, null, null, narrations, null, null, clientTypeOptions,
+                clientClassificationOptions,
+                clientNonPersonConstitutionOptions, clientNonPersonMainBusinessLineOptions, clientLegalFormOptions,
+                null, null, null, null);
     }
 
     @Override
@@ -772,6 +807,39 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
             return this.jdbcTemplate.queryForObject(sql, LocalDate.class, clientId);
         } catch (final EmptyResultDataAccessException e) {
             return null;
+        }
+    }
+
+    @Override
+    public org.apache.fineract.portfolio.client.data.ClientDashboardSummaryData retrieveDashboardSummary(
+            final Long clientId) {
+        try {
+            final ClientDashboardSummaryMapper mapper = new ClientDashboardSummaryMapper();
+            final String sql = mapper.schema();
+            return this.jdbcTemplate.queryForObject(sql, mapper, clientId);
+        } catch (final EmptyResultDataAccessException e) {
+            throw new ClientNotFoundException(clientId, e);
+        }
+    }
+
+    private static final class ClientDashboardSummaryMapper implements RowMapper<ClientDashboardSummaryData> {
+
+        public String schema() {
+            return "SELECT c.id AS clientId, c.display_name AS displayName, "
+                    + "(SELECT COUNT(*) FROM m_loan l WHERE l.client_id = c.id AND l.loan_status_id = 300) AS activeLoansCount, "
+                    + "(SELECT COALESCE(SUM(sa.account_balance_derived), 0) FROM m_savings_account sa WHERE sa.client_id = c.id AND sa.status_enum = 300) AS totalSavingsBalance "
+                    + "FROM m_client c WHERE c.id = ?";
+        }
+
+        @Override
+        public ClientDashboardSummaryData mapRow(final ResultSet rs,
+                final int rowNum) throws SQLException {
+            final Long clientId = rs.getLong("clientId");
+            final String displayName = rs.getString("displayName");
+            final Integer activeLoansCount = rs.getInt("activeLoansCount");
+            final java.math.BigDecimal totalSavingsBalance = rs.getBigDecimal("totalSavingsBalance");
+            return org.apache.fineract.portfolio.client.data.ClientDashboardSummaryData.instance(clientId, displayName,
+                    activeLoansCount, totalSavingsBalance);
         }
     }
 }

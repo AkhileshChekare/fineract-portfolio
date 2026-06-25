@@ -23,6 +23,7 @@ import java.util.Collection;
 import org.apache.fineract.infrastructure.core.domain.ExternalId;
 import org.apache.fineract.infrastructure.core.service.Page;
 import org.apache.fineract.infrastructure.core.service.SearchParameters;
+import org.apache.fineract.portfolio.client.data.ClientDashboardSummaryData;
 import org.apache.fineract.portfolio.client.data.ClientData;
 
 public interface ClientReadPlatformService {
@@ -48,4 +49,6 @@ public interface ClientReadPlatformService {
     Long retrieveClientIdByExternalId(ExternalId externalId);
 
     ClientData retrieveAllNarrations(String clientNarrations);
+
+    ClientDashboardSummaryData retrieveDashboardSummary(Long clientId);
 }

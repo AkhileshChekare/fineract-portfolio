@@ -64,6 +64,7 @@ import org.apache.fineract.infrastructure.security.service.PlatformSecurityConte
 import org.apache.fineract.infrastructure.security.service.SqlValidator;
 import org.apache.fineract.portfolio.accountdetails.data.AccountSummaryCollectionData;
 import org.apache.fineract.portfolio.accountdetails.service.AccountDetailsReadPlatformService;
+import org.apache.fineract.portfolio.client.data.ClientDashboardSummaryData;
 import org.apache.fineract.portfolio.client.data.ClientData;
 import org.apache.fineract.portfolio.client.exception.ClientNotFoundException;
 import org.apache.fineract.portfolio.client.service.ClientReadPlatformService;
@@ -78,7 +79,8 @@ import org.springframework.stereotype.Component;
 
 @Path("/v1/clients")
 @Component
-@Tag(name = "Client", description = "Clients are people and businesses that have applied (or may apply) to an MFI for loans.\n" + "\n"
+@Tag(name = "Client", description = "Clients are people and businesses that have applied (or may apply) to an MFI for loans.\n"
+        + "\n"
         + "Clients can be created in Pending or straight into Active state.")
 @RequiredArgsConstructor
 public class ClientsApiResource {
@@ -88,6 +90,7 @@ public class ClientsApiResource {
     private final ClientTemplateReadPlatformService clientTemplateReadPlatformService;
     private final ToApiJsonSerializer<ClientData> toApiJsonSerializer;
     private final ToApiJsonSerializer<AccountSummaryCollectionData> clientAccountSummaryToApiJsonSerializer;
+    private final ToApiJsonSerializer<org.apache.fineract.portfolio.client.data.ClientDashboardSummaryData> dashboardSummaryToApiJsonSerializer;
     private final ApiRequestParameterHelper apiRequestParameterHelper;
     private final PortfolioCommandSourceWritePlatformService commandsSourceWritePlatformService;
     private final AccountDetailsReadPlatformService accountDetailsReadPlatformService;
@@ -123,14 +126,16 @@ public class ClientsApiResource {
             clientData = clientTemplateReadPlatformService.retrieveTemplate(officeId, staffInSelectedOfficeOnly);
         }
 
-        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper.process(uriInfo.getQueryParameters());
+        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper
+                .process(uriInfo.getQueryParameters());
         return toApiJsonSerializer.serialize(settings, clientData, ClientApiConstants.CLIENT_RESPONSE_DATA_PARAMETERS);
     }
 
     @GET
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "List Clients", operationId = "retrieveAllClients", description = "The list capability of clients can support pagination and sorting.\n\n"
-            + "Example Requests:\n" + "\n" + "clients\n" + "\n" + "clients?fields=displayName,officeName,timeline\n" + "\n"
+            + "Example Requests:\n" + "\n" + "clients\n" + "\n" + "clients?fields=displayName,officeName,timeline\n"
+            + "\n"
             + "clients?offset=10&limit=50\n" + "\n" + "clients?orderBy=displayName&sortOrder=DESC")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.GetClientsResponse.class)))
     public String retrieveAll(@Context final UriInfo uriInfo,
@@ -149,14 +154,16 @@ public class ClientsApiResource {
             @QueryParam("legalForm") final Integer legalForm,
             @QueryParam("staffId") @Parameter(description = "staffId") final Long staffId) {
 
-        return retrieveAll(uriInfo, officeId, externalId, displayName, firstname, lastname, status, legalForm, hierarchy, offset, limit,
+        return retrieveAll(uriInfo, officeId, externalId, displayName, firstname, lastname, status, legalForm,
+                hierarchy, offset, limit,
                 orderBy, sortOrder, orphansOnly, staffId);
     }
 
     @GET
     @Path("{clientId}")
     @Produces({ MediaType.APPLICATION_JSON })
-    @Operation(summary = "Retrieve a Client", operationId = "retrieveOneClient", description = "Example Requests:\n" + "\n" + "clients/1\n"
+    @Operation(summary = "Retrieve a Client", operationId = "retrieveOneClient", description = "Example Requests:\n"
+            + "\n" + "clients/1\n"
             + "\n" + "\n" + "clients/1?template=true\n" + "\n" + "\n" + "clients/1?fields=id,displayName,officeName")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.GetClientsClientIdResponse.class)))
     public String retrieveOne(@PathParam("clientId") @Parameter(description = "clientId") final Long clientId,
@@ -170,7 +177,8 @@ public class ClientsApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Create a Client", operationId = "createClient", description = "Note:\n\n"
             + "1. You can enter either:firstname/middlename/lastname - for a person (middlename is optional) OR fullname - for a business or organisation (or person known by one name).\n"
-            + "\n" + "2.If address is enable(enable-address=true), then additional field called address has to be passed.\n\n"
+            + "\n"
+            + "2.If address is enable(enable-address=true), then additional field called address has to be passed.\n\n"
             + "Mandatory Fields: firstname and lastname OR fullname, officeId, active=true and activationDate OR active=false, if(address enabled) address\n\n"
             + "Optional Fields: groupId, externalId, accountNo, staffId, mobileNo, savingsProductId, genderId, clientTypeId, clientClassificationId")
     @RequestBody(required = true, content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.PostClientsRequest.class)))
@@ -217,30 +225,42 @@ public class ClientsApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Activate a Client | Close a Client | Reject a Client | Withdraw a Client | Reactivate a Client | UndoReject a Client | UndoWithdraw a Client | Assign a Staff | Unassign a Staff | Update Default Savings Account | Propose a Client Transfer | Withdraw a Client Transfer | Reject a Client Transfer | Accept a Client Transfer | Propose and Accept a Client Transfer", operationId = "handleCommandClient", description = "Activate a Client:\n\n"
             + "Clients can be created in a Pending state. This API exists to enable client activation (for when a client becomes an approved member of the financial Institution).\n"
-            + "\n" + "If the client happens to be already active this API will result in an error.\n\n" + "Close a Client:\n\n"
-            + "Clients can be closed if they do not have any non-closed loans/savingsAccount. This API exists to close a client .\n" + "\n"
-            + "If the client have any active loans/savingsAccount this API will result in an error.\n\n" + "Reject a Client:\n\n"
+            + "\n" + "If the client happens to be already active this API will result in an error.\n\n"
+            + "Close a Client:\n\n"
+            + "Clients can be closed if they do not have any non-closed loans/savingsAccount. This API exists to close a client .\n"
+            + "\n"
+            + "If the client have any active loans/savingsAccount this API will result in an error.\n\n"
+            + "Reject a Client:\n\n"
             + "Clients can be rejected when client is in pending for activation status.\n" + "\n"
-            + "If the client is any other status, this API throws an error.\n\n" + "Mandatory Fields: rejectionDate, rejectionReasonId\n\n"
-            + "Withdraw a Client:\n\n" + "Client applications can be withdrawn when client is in a pending for activation status.\n" + "\n"
+            + "If the client is any other status, this API throws an error.\n\n"
+            + "Mandatory Fields: rejectionDate, rejectionReasonId\n\n"
+            + "Withdraw a Client:\n\n"
+            + "Client applications can be withdrawn when client is in a pending for activation status.\n" + "\n"
             + "If the client is any other status, this API throws an error.\n\n"
             + "Mandatory Fields: withdrawalDate, withdrawalReasonId\n\n"
             + "Reactivate a Client: Clients can be reactivated after they have been closed.\n" + "\n"
-            + "Trying to reactivate a client in any other state throws an error.\n\n" + "Mandatory Fields: reactivationDate\n\n"
+            + "Trying to reactivate a client in any other state throws an error.\n\n"
+            + "Mandatory Fields: reactivationDate\n\n"
             + "UndoReject a Client:\n\n" + "Clients can be reactivated after they have been rejected.\n" + "\n"
             + "Trying to reactivate a client in any other state throws an error.\n\n" + "Mandatory Fields: reopenedDate"
             + "UndoWithdraw a Client:\n\n" + "Clients can be reactivated after they have been withdrawn.\n" + "\n"
-            + "Trying to reactivate a client in any other state throws an error.\n\n" + "Mandatory Fields: reopenedDate\n\n"
+            + "Trying to reactivate a client in any other state throws an error.\n\n"
+            + "Mandatory Fields: reopenedDate\n\n"
             + "Assign a Staff:\n\n" + "Allows you to assign a Staff for existed Client.\n" + "\n"
             + "The selected Staff should belong to the same office (or an officer higher up in the hierarchy) as the Client he manages.\n\n"
-            + "Unassign a Staff:\n\n" + "Allows you to unassign the Staff assigned to a Client.\n\n" + "Update Default Savings Account:\n\n"
+            + "Unassign a Staff:\n\n" + "Allows you to unassign the Staff assigned to a Client.\n\n"
+            + "Update Default Savings Account:\n\n"
             + "Allows you to modify or assign a default savings account for an existing Client.\n" + "\n"
             + "The selected savings account should be one among the existing savings account for a particular customer.\n\n"
-            + "Propose a Client Transfer:\n\n" + "Allows you to propose the transfer of a Client to a different Office.\n\n"
-            + "Withdraw a Client Transfer:\n\n" + "Allows you to withdraw the proposed transfer of a Client to a different Office.\n" + "\n"
+            + "Propose a Client Transfer:\n\n"
+            + "Allows you to propose the transfer of a Client to a different Office.\n\n"
+            + "Withdraw a Client Transfer:\n\n"
+            + "Allows you to withdraw the proposed transfer of a Client to a different Office.\n" + "\n"
             + "Withdrawal can happen only if the destination Branch (to which the transfer was proposed) has not already accepted the transfer proposal\n\n"
-            + "Reject a Client Transfer:\n\n" + "Allows the Destination Branch to reject the proposed Client Transfer.\n\n"
-            + "Accept a Client Transfer:\n\n" + "Allows the Destination Branch to accept the proposed Client Transfer.\n" + "\n"
+            + "Reject a Client Transfer:\n\n"
+            + "Allows the Destination Branch to reject the proposed Client Transfer.\n\n"
+            + "Accept a Client Transfer:\n\n"
+            + "Allows the Destination Branch to accept the proposed Client Transfer.\n" + "\n"
             + "The destination branch may also choose to link this client to a group (in which case, any existing active JLG loan of the client is rescheduled to match the meeting frequency of the group) and loan Officer at the time of accepting the transfer\n\n"
             + "Propose and Accept a Client Transfer:\n\n"
             + "Abstraction over the Propose and Accept Client Transfer API's which enable a user with Data Scope over both the Target and Destination Branches to directly transfer a Client to the destination Office.\n\n"
@@ -257,20 +277,38 @@ public class ClientsApiResource {
     @Path("{clientId}/accounts")
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Retrieve client accounts overview", operationId = "retrieveAllClientAccounts", description = "An example of how a loan portfolio summary can be provided. This is requested in a specific use case of the community application.\n"
-            + "It is quite reasonable to add resources like this to simplify User Interface development.\n" + "\n" + "Example Requests:\n "
+            + "It is quite reasonable to add resources like this to simplify User Interface development.\n" + "\n"
+            + "Example Requests:\n "
             + "\n" + "clients/1/accounts\n" + "\n" + "clients/1/accounts?fields=loanAccounts,savingsAccounts")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.GetClientsClientIdAccountsResponse.class)))
     @ApiResponse(responseCode = "400", description = "Bad Request")
-    public String retrieveAssociatedAccounts(@PathParam("clientId") @Parameter(description = "clientId") final Long clientId,
+    public String retrieveAssociatedAccounts(
+            @PathParam("clientId") @Parameter(description = "clientId") final Long clientId,
             @Context final UriInfo uriInfo) {
         return retrieveClientAccounts(clientId, null, uriInfo);
+    }
+
+    @GET
+    @Path("{clientId}/dashboard-summary")
+    @Produces({ MediaType.APPLICATION_JSON })
+    @Operation(summary = "Retrieve client dashboard summary", description = "Returns high-level summary of client's loans and savings.")
+    public String retrieveDashboardSummary(
+            @PathParam("clientId") @Parameter(description = "clientId") final Long clientId,
+            @Context final UriInfo uriInfo) {
+        context.authenticatedUser().validateHasReadPermission(ClientApiConstants.CLIENT_RESOURCE_NAME);
+        ClientDashboardSummaryData summary = clientReadPlatformService.retrieveDashboardSummary(clientId);
+        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper
+                .process(uriInfo.getQueryParameters());
+        return dashboardSummaryToApiJsonSerializer.serialize(settings, summary,
+                java.util.Set.of("clientId", "displayName", "activeLoansCount", "totalSavingsBalance"));
     }
 
     @GET
     @Path("downloadtemplate")
     @Produces("application/vnd.ms-excel")
     @Operation(summary = "Download client template for bulk import", operationId = "getClientTemplate")
-    public Response getClientTemplate(@QueryParam("legalFormType") final String legalFormType, @QueryParam("officeId") final Long officeId,
+    public Response getClientTemplate(@QueryParam("legalFormType") final String legalFormType,
+            @QueryParam("officeId") final Long officeId,
             @QueryParam("staffId") final Long staffId, @QueryParam("dateFormat") final String dateFormat) {
         return bulkImportWorkbookPopulatorService.getTemplate(legalFormType, officeId, staffId, dateFormat);
     }
@@ -282,9 +320,11 @@ public class ClientsApiResource {
     @RequestBody(description = "Upload client template", content = {
             @Content(mediaType = MediaType.MULTIPART_FORM_DATA, schema = @Schema(implementation = UploadRequest.class)) })
     public String postClientTemplate(@QueryParam("legalFormType") final String legalFormType,
-            @FormDataParam("file") InputStream uploadedInputStream, @FormDataParam("file") FormDataContentDisposition fileDetail,
+            @FormDataParam("file") InputStream uploadedInputStream,
+            @FormDataParam("file") FormDataContentDisposition fileDetail,
             @FormDataParam("locale") final String locale, @FormDataParam("dateFormat") final String dateFormat) {
-        final Long importDocumentId = bulkImportWorkbookService.importWorkbook(legalFormType, uploadedInputStream, fileDetail, locale,
+        final Long importDocumentId = bulkImportWorkbookService.importWorkbook(legalFormType, uploadedInputStream,
+                fileDetail, locale,
                 dateFormat);
         return toApiJsonSerializer.serialize(importDocumentId);
     }
@@ -326,11 +366,14 @@ public class ClientsApiResource {
     @Path("/external-id/{externalId}/accounts")
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Retrieve client accounts overview", operationId = "retrieveAllClientAccountsByExternalId", description = "An example of how a loan portfolio summary can be provided. This is requested in a specific use case of the community application.\n"
-            + "It is quite reasonable to add resources like this to simplify User Interface development.\n" + "\n" + "Example Requests:\n "
-            + "\n" + "clients/123-456/accounts\n" + "\n" + "clients/123-456/accounts?fields=loanAccounts,savingsAccounts")
+            + "It is quite reasonable to add resources like this to simplify User Interface development.\n" + "\n"
+            + "Example Requests:\n "
+            + "\n" + "clients/123-456/accounts\n" + "\n"
+            + "clients/123-456/accounts?fields=loanAccounts,savingsAccounts")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.GetClientsClientIdAccountsResponse.class)))
     @ApiResponse(responseCode = "400", description = "Bad Request")
-    public String retrieveAssociatedAccounts(@PathParam("externalId") @Parameter(description = "externalId") final String externalId,
+    public String retrieveAssociatedAccounts(
+            @PathParam("externalId") @Parameter(description = "externalId") final String externalId,
             @Context final UriInfo uriInfo) {
         return retrieveClientAccounts(null, externalId, uriInfo);
     }
@@ -356,30 +399,42 @@ public class ClientsApiResource {
     @Produces({ MediaType.APPLICATION_JSON })
     @Operation(summary = "Activate a Client | Close a Client | Reject a Client | Withdraw a Client | Reactivate a Client | UndoReject a Client | UndoWithdraw a Client | Assign a Staff | Unassign a Staff | Update Default Savings Account | Propose a Client Transfer | Withdraw a Client Transfer | Reject a Client Transfer | Accept a Client Transfer | Propose and Accept a Client Transfer", operationId = "handleCommandClientByExternalId", description = "Activate a Client:\n\n"
             + "Clients can be created in a Pending state. This API exists to enable client activation (for when a client becomes an approved member of the financial Institution).\n"
-            + "\n" + "If the client happens to be already active this API will result in an error.\n\n" + "Close a Client:\n\n"
-            + "Clients can be closed if they do not have any non-closed loans/savingsAccount. This API exists to close a client .\n" + "\n"
-            + "If the client have any active loans/savingsAccount this API will result in an error.\n\n" + "Reject a Client:\n\n"
+            + "\n" + "If the client happens to be already active this API will result in an error.\n\n"
+            + "Close a Client:\n\n"
+            + "Clients can be closed if they do not have any non-closed loans/savingsAccount. This API exists to close a client .\n"
+            + "\n"
+            + "If the client have any active loans/savingsAccount this API will result in an error.\n\n"
+            + "Reject a Client:\n\n"
             + "Clients can be rejected when client is in pending for activation status.\n" + "\n"
-            + "If the client is any other status, this API throws an error.\n\n" + "Mandatory Fields: rejectionDate, rejectionReasonId\n\n"
-            + "Withdraw a Client:\n\n" + "Client applications can be withdrawn when client is in a pending for activation status.\n" + "\n"
+            + "If the client is any other status, this API throws an error.\n\n"
+            + "Mandatory Fields: rejectionDate, rejectionReasonId\n\n"
+            + "Withdraw a Client:\n\n"
+            + "Client applications can be withdrawn when client is in a pending for activation status.\n" + "\n"
             + "If the client is any other status, this API throws an error.\n\n"
             + "Mandatory Fields: withdrawalDate, withdrawalReasonId\n\n"
             + "Reactivate a Client: Clients can be reactivated after they have been closed.\n" + "\n"
-            + "Trying to reactivate a client in any other state throws an error.\n\n" + "Mandatory Fields: reactivationDate\n\n"
+            + "Trying to reactivate a client in any other state throws an error.\n\n"
+            + "Mandatory Fields: reactivationDate\n\n"
             + "UndoReject a Client:\n\n" + "Clients can be reactivated after they have been rejected.\n" + "\n"
             + "Trying to reactivate a client in any other state throws an error.\n\n" + "Mandatory Fields: reopenedDate"
             + "UndoWithdraw a Client:\n\n" + "Clients can be reactivated after they have been withdrawn.\n" + "\n"
-            + "Trying to reactivate a client in any other state throws an error.\n\n" + "Mandatory Fields: reopenedDate\n\n"
+            + "Trying to reactivate a client in any other state throws an error.\n\n"
+            + "Mandatory Fields: reopenedDate\n\n"
             + "Assign a Staff:\n\n" + "Allows you to assign a Staff for existed Client.\n" + "\n"
             + "The selected Staff should belong to the same office (or an officer higher up in the hierarchy) as the Client he manages.\n\n"
-            + "Unassign a Staff:\n\n" + "Allows you to unassign the Staff assigned to a Client.\n\n" + "Update Default Savings Account:\n\n"
+            + "Unassign a Staff:\n\n" + "Allows you to unassign the Staff assigned to a Client.\n\n"
+            + "Update Default Savings Account:\n\n"
             + "Allows you to modify or assign a default savings account for an existing Client.\n" + "\n"
             + "The selected savings account should be one among the existing savings account for a particular customer.\n\n"
-            + "Propose a Client Transfer:\n\n" + "Allows you to propose the transfer of a Client to a different Office.\n\n"
-            + "Withdraw a Client Transfer:\n\n" + "Allows you to withdraw the proposed transfer of a Client to a different Office.\n" + "\n"
+            + "Propose a Client Transfer:\n\n"
+            + "Allows you to propose the transfer of a Client to a different Office.\n\n"
+            + "Withdraw a Client Transfer:\n\n"
+            + "Allows you to withdraw the proposed transfer of a Client to a different Office.\n" + "\n"
             + "Withdrawal can happen only if the destination Branch (to which the transfer was proposed) has not already accepted the transfer proposal\n\n"
-            + "Reject a Client Transfer:\n\n" + "Allows the Destination Branch to reject the proposed Client Transfer.\n\n"
-            + "Accept a Client Transfer:\n\n" + "Allows the Destination Branch to accept the proposed Client Transfer.\n" + "\n"
+            + "Reject a Client Transfer:\n\n"
+            + "Allows the Destination Branch to reject the proposed Client Transfer.\n\n"
+            + "Accept a Client Transfer:\n\n"
+            + "Allows the Destination Branch to accept the proposed Client Transfer.\n" + "\n"
             + "The destination branch may also choose to link this client to a group (in which case, any existing active JLG loan of the client is rescheduled to match the meeting frequency of the group) and loan Officer at the time of accepting the transfer\n\n"
             + "Propose and Accept a Client Transfer:\n\n"
             + "Abstraction over the Propose and Accept Client Transfer API's which enable a user with Data Scope over both the Target and Destination Branches to directly transfer a Client to the destination Office.\n\n"
@@ -407,7 +462,8 @@ public class ClientsApiResource {
     @Operation(summary = "Retrieve client obligee details", operationId = "retrieveClientObligeeDetailsByExternalId", description = "Retrieve client obligee details using the client external Id")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.GetClientObligeeDetailsResponse.class)))
     @ApiResponse(responseCode = "400", description = "Bad Request")
-    public String retrieveObligeeDetails(@PathParam("externalId") final String externalId, @Context final UriInfo uriInfo) {
+    public String retrieveObligeeDetails(@PathParam("externalId") final String externalId,
+            @Context final UriInfo uriInfo) {
         return retrieveClientObligeeDetails(null, externalId);
     }
 
@@ -417,34 +473,43 @@ public class ClientsApiResource {
     @Operation(summary = "Retrieve client transfer template", operationId = "retrieveClientTransferTemplateByExternalId", description = "Retrieve client transfer template using the client external Id")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = ClientsApiResourceSwagger.GetClientTransferProposalDateResponse.class)))
     @ApiResponse(responseCode = "400", description = "Bad Request")
-    public String retrieveTransferTemplate(@PathParam("externalId") final String externalId, @Context final UriInfo uriInfo) {
+    public String retrieveTransferTemplate(@PathParam("externalId") final String externalId,
+            @Context final UriInfo uriInfo) {
         return retrieveClientTransferTemplate(null, externalId);
     }
 
-    public String retrieveAll(final UriInfo uriInfo, final Long officeId, final String externalId, final String displayName,
-            final String firstname, final String lastname, final String status, final Integer legalForm, final String hierarchy,
-            final Integer offset, final Integer limit, final String orderBy, final String sortOrder, final Boolean orphansOnly,
+    public String retrieveAll(final UriInfo uriInfo, final Long officeId, final String externalId,
+            final String displayName,
+            final String firstname, final String lastname, final String status, final Integer legalForm,
+            final String hierarchy,
+            final Integer offset, final Integer limit, final String orderBy, final String sortOrder,
+            final Boolean orphansOnly,
             final Long staffId) {
         context.authenticatedUser().validateHasReadPermission(ClientApiConstants.CLIENT_RESOURCE_NAME);
         sqlValidator.validate(orderBy);
         sqlValidator.validate(sortOrder);
         sqlValidator.validate(externalId);
         sqlValidator.validate(hierarchy);
-        final SearchParameters searchParameters = SearchParameters.builder().limit(limit).officeId(officeId).externalId(externalId)
-                .name(displayName).hierarchy(hierarchy).firstname(firstname).lastname(lastname).status(status).orphansOnly(orphansOnly)
+        final SearchParameters searchParameters = SearchParameters.builder().limit(limit).officeId(officeId)
+                .externalId(externalId)
+                .name(displayName).hierarchy(hierarchy).firstname(firstname).lastname(lastname).status(status)
+                .orphansOnly(orphansOnly)
                 .offset(offset).orderBy(orderBy).sortOrder(sortOrder).legalForm(legalForm).staffId(staffId).build();
         final Page<ClientData> clientData = clientReadPlatformService.retrieveAll(searchParameters);
-        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper.process(uriInfo.getQueryParameters());
+        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper
+                .process(uriInfo.getQueryParameters());
         return toApiJsonSerializer.serialize(settings, clientData, ClientApiConstants.CLIENT_RESPONSE_DATA_PARAMETERS);
     }
 
-    private ClientData retrieveClientData(final Long clientId, final boolean staffInSelectedOfficeOnly, final boolean isTemplate) {
+    private ClientData retrieveClientData(final Long clientId, final boolean staffInSelectedOfficeOnly,
+            final boolean isTemplate) {
         ClientData clientData = clientReadPlatformService.retrieveOne(clientId);
         if (isTemplate) {
             final ClientData templateData = clientTemplateReadPlatformService.retrieveTemplate(clientData.getOfficeId(),
                     staffInSelectedOfficeOnly);
             clientData = ClientData.templateOnTop(clientData, templateData);
-            Collection<SavingsAccountData> savingAccountOptions = savingsAccountReadPlatformService.retrieveForLookup(clientId, null);
+            Collection<SavingsAccountData> savingAccountOptions = savingsAccountReadPlatformService
+                    .retrieveForLookup(clientId, null);
             if (savingAccountOptions != null && savingAccountOptions.size() > 0) {
                 clientData = ClientData.templateWithSavingAccountOptions(clientData, savingAccountOptions);
             }
@@ -464,7 +529,8 @@ public class ClientsApiResource {
         return resolvedClientId;
     }
 
-    private CommandWrapper evaluateCommand(final Long clientId, final String commandParam, final CommandWrapperBuilder builder) {
+    private CommandWrapper evaluateCommand(final Long clientId, final String commandParam,
+            final CommandWrapperBuilder builder) {
         CommandWrapper commandRequest = null;
         if (CommandParameterUtil.is(commandParam, "activate")) {
             commandRequest = builder.activateClient(clientId).build();
@@ -500,20 +566,24 @@ public class ClientsApiResource {
 
         if (commandRequest == null) {
             throw new UnrecognizedQueryParamException("command", commandParam,
-                    new Object[] { "activate", "unassignStaff", "assignStaff", "close", "proposeTransfer", "withdrawTransfer",
-                            "acceptTransfer", "rejectTransfer", "updateSavingsAccount", "reject", "withdraw", "reactivate" });
+                    new Object[] { "activate", "unassignStaff", "assignStaff", "close", "proposeTransfer",
+                            "withdrawTransfer",
+                            "acceptTransfer", "rejectTransfer", "updateSavingsAccount", "reject", "withdraw",
+                            "reactivate" });
         }
 
         return commandRequest;
     }
 
-    private String retrieveClient(Long clientId, final String externalId, final boolean staffInSelectedOfficeOnly, final UriInfo uriInfo) {
+    private String retrieveClient(Long clientId, final String externalId, final boolean staffInSelectedOfficeOnly,
+            final UriInfo uriInfo) {
         context.authenticatedUser().validateHasReadPermission(ClientApiConstants.CLIENT_RESOURCE_NAME);
 
         ExternalId clientExternalId = ExternalIdFactory.produce(externalId);
         clientId = getResolvedClientId(clientId, clientExternalId);
 
-        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper.process(uriInfo.getQueryParameters());
+        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper
+                .process(uriInfo.getQueryParameters());
         final ClientData clientData = retrieveClientData(clientId, staffInSelectedOfficeOnly, settings.isTemplate());
         return toApiJsonSerializer.serialize(settings, clientData, ClientApiConstants.CLIENT_RESPONSE_DATA_PARAMETERS);
     }
@@ -548,14 +618,17 @@ public class ClientsApiResource {
         ExternalId clientExternalId = ExternalIdFactory.produce(externalId);
         clientId = getResolvedClientId(clientId, clientExternalId);
 
-        final AccountSummaryCollectionData clientAccount = accountDetailsReadPlatformService.retrieveClientAccountDetails(clientId);
+        final AccountSummaryCollectionData clientAccount = accountDetailsReadPlatformService
+                .retrieveClientAccountDetails(clientId);
 
-        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper.process(uriInfo.getQueryParameters());
+        final ApiRequestJsonSerializationSettings settings = apiRequestParameterHelper
+                .process(uriInfo.getQueryParameters());
         return clientAccountSummaryToApiJsonSerializer.serialize(settings, clientAccount,
                 ClientApiConstants.CLIENT_ACCOUNTS_DATA_PARAMETERS);
     }
 
-    private String applyCommandOverClient(Long clientId, final String externalId, final String command, final String jsonPayload) {
+    private String applyCommandOverClient(Long clientId, final String externalId, final String command,
+            final String jsonPayload) {
         ExternalId clientExternalId = ExternalIdFactory.produce(externalId);
         clientId = getResolvedClientId(clientId, clientExternalId);
 
