@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.3.xsd">
+
+    <changeSet author="fineract" id="0242" context="mysql">
+        <createTable tableName="m_statement_of_account">
+            <column autoIncrement="true" name="id" type="BIGINT">
+                <constraints primaryKey="true" primaryKeyName="PK_m_statement_of_account"/>
+            </column>
+            <column name="client_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="loan_id" type="BIGINT"/>
+            <column name="savings_account_id" type="BIGINT"/>
+            <column name="transaction_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="transaction_type" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19, 6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="running_balance" type="DECIMAL(19, 6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_on_utc" type="datetime(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseColumnNames="client_id" baseTableName="m_statement_of_account" constraintName="FK_soa_client_id" referencedColumnNames="id" referencedTableName="m_client"/>
+        <addForeignKeyConstraint baseColumnNames="loan_id" baseTableName="m_statement_of_account" constraintName="FK_soa_loan_id" referencedColumnNames="id" referencedTableName="m_loan"/>
+        <addForeignKeyConstraint baseColumnNames="savings_account_id" baseTableName="m_statement_of_account" constraintName="FK_soa_savings_account_id" referencedColumnNames="id" referencedTableName="m_savings_account"/>
+    </changeSet>
+
+</databaseChangeLog>
